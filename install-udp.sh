@@ -8,16 +8,8 @@ set -e
 echo "=== Install UDP (BadVPN udpgw) ==="
 export DEBIAN_FRONTEND=noninteractive
 if [ ! -x /usr/local/bin/badvpn-udpgw ]; then
-    echo "[+] Memasang paket build..."
-    apt-get install -y git build-essential cmake >/dev/null 2>&1 || true
-    echo "[+] Build badvpn-udpgw dari source resmi..."
-    build="$(mktemp -d)"
-    git clone -q https://github.com/ambrop72/badvpn.git "$build/badvpn"
-    mkdir -p "$build/badvpn/build"
-    (cd "$build/badvpn/build" && cmake .. -DBUILD_NOTHING_BY_DEFAULT=1 -DBUILD_UDPGW=1 >/dev/null \
-        && make -j"$(nproc)" >/dev/null)
-    install -m 755 "$build/badvpn/build/udpgw/badvpn-udpgw" /usr/local/bin/badvpn-udpgw
-    rm -rf "$build"
+    echo "[+] Mengunduh badvpn-udpgw..."
+    wget --prefer-family=IPv4 -q -O /usr/local/bin/badvpn-udpgw "https://raw.githubusercontent.com/gigclone/UDP/main/badvpn-udpgw-amd64" && chmod +x /usr/local/bin/badvpn-udpgw
 fi
 cat > /etc/systemd/system/udpgw.service <<'EOF'
 [Unit]

@@ -1,41 +1,38 @@
 #!/bin/bash
-# install-udp.sh - SATU FILE: install UDP (BadVPN udpgw) untuk SSH.
-# Dipanggil dari menu INSTALL UDP repo gratis:
-#   https://raw.githubusercontent.com/gigclone/gratis/main
-# udpgw dengar di 127.0.0.1:7300, akun SSH gratis langsung bisa pakai UDP.
+# install-udp.sh - UDP Custom (ePro Dev) server, port 36712
 set -e
 [ "$(id -u)" = "0" ] || { echo "Jalankan sebagai root."; exit 1; }
-echo "=== Install UDP (BadVPN udpgw) ==="
-export DEBIAN_FRONTEND=noninteractive
-if [ ! -x /usr/local/bin/badvpn-udpgw ]; then
-    echo "[+] Mengunduh badvpn-udpgw..."
-    wget --prefer-family=IPv4 -q -O /usr/local/bin/badvpn-udpgw "https://raw.githubusercontent.com/gigclone/UDP/main/badvpn-udpgw-amd64" && chmod +x /usr/local/bin/badvpn-udpgw
-fi
-cat > /etc/systemd/system/udpgw.service <<'EOF'
+echo "=== Install UDP Custom ==="
+mkdir -p /root/udp
+wget --prefer-family=IPv4 -q -O /root/udp/udp-custom "https://raw.githubusercontent.com/http-custom/udp-custom/main/bin/udp-custom-linux-amd64"
+chmod +x /root/udp/udp-custom
+cat > /root/udp/config.json <<'EOF'
+{
+  "listen": ":36712",
+  "stream_buffer": 33554432,
+  "receive_buffer": 83886080,
+  "auth": { "mode": "passwords" }
+}
+EOF
+cat > /etc/systemd/system/udp-custom.service <<'EOF'
 [Unit]
-Description=BadVPN udpgw (UDP)
+Description=UDP Custom by ePro Dev. Team
 After=network.target
-
 [Service]
-ExecStart=/usr/local/bin/badvpn-udpgw --listen-addr 127.0.0.1:7300 --max-clients 500
+User=root
+Type=simple
+ExecStart=/root/udp/udp-custom server
+WorkingDirectory=/root/udp/
 Restart=always
-RestartSec=3
-
+RestartSec=2s
 [Install]
 WantedBy=multi-user.target
 EOF
-for pt in 53 5300 7300 36712; do
-    ufw allow $pt/udp >/dev/null 2>&1 || true
-done
+# redirect semua port UDP ke 36712, kecuali port layanan lain
+EXCLUDE="${1:-53,5300,1194,51820,7300}"
+iptables -t nat -C PREROUTING -p udp -m multiport ! --dports "$EXCLUDE" -j REDIRECT --to-ports 36712 2>/dev/null || \
+iptables -t nat -A PREROUTING -p udp -m multiport ! --dports "$EXCLUDE" -j REDIRECT --to-ports 36712
 systemctl daemon-reload
-systemctl enable --now udpgw >/dev/null 2>&1 || true
-systemctl restart udpgw
-sleep 1
-if systemctl is-active --quiet udpgw; then
-    echo "[+] UDP aktif: udpgw 127.0.0.1:7300"
-    echo "[+] Akun SSH sekarang bisa memakai UDP (port udpgw 7300)."
-else
-    echo "[x] udpgw gagal start:"
-    journalctl -u udpgw -n 20 --no-pager
-    exit 1
-fi
+systemctl enable --now udp-custom
+echo "UDP Custom aktif port 36712 (exclude: $EXCLUDE)"
+echo "Login pakai username/password akun SSH."

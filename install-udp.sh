@@ -21,6 +21,7 @@ After=network.target
 [Service]
 User=root
 Type=simple
+ExecStartPre=/bin/sh -c "iptables -t nat -C PREROUTING -p udp -m multiport ! --dports 53,5300,1194,51820,7300 -j REDIRECT --to-ports 36712 2>/dev/null || iptables -t nat -A PREROUTING -p udp -m multiport ! --dports 53,5300,1194,51820,7300 -j REDIRECT --to-ports 36712"
 ExecStart=/root/udp/udp-custom server
 WorkingDirectory=/root/udp/
 Restart=always
